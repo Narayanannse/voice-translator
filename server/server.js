@@ -23,7 +23,7 @@ const engines = [
   ['google', async (t, f, to) => (await req('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + f + '&tl=' + to + '&dt=t&q=' + E(t)))[0].map(x => x[0]).join('')],
   ['lingva', async (t, f, to) => (await req('https://lingva.ml/api/v1/' + f + '/' + to + '/' + E(t))).translation],
   ['lingva2', async (t, f, to) => (await req('https://lingva.thedaviddelta.com/api/v1/' + f + '/' + to + '/' + E(t))).translation],
-  ['mymemory', async (t, f, to) => (await req('https://api.mymemory.translated.net/get?q=' + E(t) + '&langpair=' + f + '|' + to + (process.env.MM_EMAIL ? '&de=' + E(process.env.MM_EMAIL) : ''))).responseData.translatedText],
+  ['mymemory', async (t, f, to) => (await req('https://api.mymemory.translated.net/get?q=' + E(t) + '&langpair=' + (f === 'auto' ? 'Autodetect' : f) + '|' + to + (process.env.MM_EMAIL ? '&de=' + E(process.env.MM_EMAIL) : ''))).responseData.translatedText],
 ];
 // விருப்பம்: இலவச Gemini key இருந்தால் பேச்சு வழக்கு தமிழ் மிக நன்றாக மொழிபெயரும்
 const GKEY = process.env.GEMINI_API_KEY;
@@ -31,7 +31,7 @@ const GMODELS = [...new Set([process.env.GEMINI_MODEL, 'gemini-3.8-flash', 'gemi
 const LN = { ta: 'Tamil', hi: 'Hindi', en: 'English', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', bn: 'Bengali', mr: 'Marathi', gu: 'Gujarati', pa: 'Punjabi', ur: 'Urdu' };
 async function gemini(text, from, to) {
   const sys = 'You are a live phone-call interpreter. Translate the speaker\'s words from ' + (LN[from] || from) + ' to ' + (LN[to] || to) +
-    '. The text comes from speech recognition: it is spoken, colloquial language and may contain small recognition errors; use context to fix them. ' +
+    '. The text comes from speech recognition: the speaker may mix in English words, and the recognizer may have written English words in the native script (for example Tamil letters spelling "how are you"). Always translate the MEANING into natural ' + (LN[to] || to) + ', never just transliterate. The text is spoken, colloquial language and may contain small recognition errors; use context to fix them. ' +
     'Keep meaning, tone and register natural, the way a native speaker would say it in conversation. Output ONLY the translation, nothing else.';
   for (const model of [...GMODELS]) {
     try {
@@ -45,11 +45,20 @@ async function gemini(text, from, to) {
   }
   throw new Error('gemini unavailable');
 }
+const norm = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const latin = s => (String(s).match(/[A-Za-z]/g) || []).length > String(s).replace(/\s/g, '').length * 0.5;
 async function translate(text, from, to) {
-  if (from === to) return text;
+  // உரை ஆங்கில எழுத்தில் இருந்தால் (மூல மொழி என்னவாக இருந்தாலும்) மொழியை தானாக கண்டறியும்
+  const src = latin(text) && from !== 'en' ? 'auto' : from;
+  if (from === to && !(src === 'auto' && to !== 'en')) return text;
   if (GKEY) { try { return await gemini(text, from, to); } catch (e) {} }
+  const s2 = src === to ? 'auto' : src;
   try {
-    return await Promise.any(engines.map(([n, fn]) => fn(text, from, to).then(o => { if (bad(o)) throw new Error(n + ' bad'); return o; })));
+    return await Promise.any(engines.map(([n, fn]) => fn(text, s2, to).then(o => {
+      // மொழிபெயர்ப்பு = மூல உரையே என்றால் அதை ஏற்காமல் வேறு சேவையின் பதிலை எடுக்கும்
+      if (bad(o) || (norm(o) === norm(text) && norm(text).length > 3)) throw new Error(n + ' bad/unchanged');
+      return o;
+    })));
   } catch (e) { console.log('ALL free translators failed:', (e.errors || []).map(x => x.message).join(' | ')); return null; }
 }
 
@@ -90,6 +99,7 @@ wss.on('connection', ws => {
       case 'say': {
         if (!ws.peer || !m.text) return;
         const text = String(m.text).slice(0, 500), id = m.id;
+        if (m.lang) ws.lang = m.lang;
         // ஒவ்வொருவரின் வாக்கியங்களும் வரிசை மாறாமல் செல்லும்
         ws.q = (ws.q || Promise.resolve()).then(async () => {
           const dest = ws.peer; if (!dest) return;
