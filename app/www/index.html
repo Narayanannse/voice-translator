@@ -36,6 +36,7 @@ button:active{transform:scale(.98)}
 .b{padding:10px 14px;border-radius:18px;font-size:17px;line-height:1.4}
 .me .b{background:var(--me);color:var(--mef);border-bottom-right-radius:5px}
 .pe .b{background:var(--pe);color:var(--pef);border-bottom-left-radius:5px}
+.tm{font-size:11px;color:var(--mut);margin:3px 8px 0}
 .b small{display:block;opacity:.75;font-size:12px;margin-top:5px}
 #ls{text-align:center;font-size:13px;color:var(--mut);min-height:22px;padding:4px}
 #who{font-size:17px;text-align:center;margin:4px 0 0}
@@ -51,7 +52,7 @@ button:active{transform:scale(.98)}
 </style></head><body>
 
 <div id="home" class="pg on">
- <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p></div>
+ <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p><p class="sub" id="ver" style="margin-top:6px;color:var(--acc)">✅ புதிய பதிப்பு v3</p></div>
  <div class="dotw"><span id="dot">⚪ இணைக்கப்படவில்லை</span></div>
 
  <div class="card">
@@ -135,15 +136,16 @@ function on(m){switch(m.t){
  case'busy':show('home');toast('அவர் வேறு அழைப்பில் உள்ளார்');break;
  case'msg':
   if(m.fail){addLine(m.text,'⚠ மொழிபெயர்ப்பு கிடைக்கவில்லை - அவர் சொன்னது (மூல மொழியில்)',false)}
-  else{addLine(m.text,m.orig,false);q=q.then(()=>speak(m.text,myLang))}break;
- case'sent':{const s=sentEl[m.id];if(s)s.textContent=m.fail?'⚠ மொழிபெயர்ப்பு தோல்வி - அவருக்கு மூல உரை சென்றது':'→ '+m.text;break}
+  else{addLine(m.text,m.orig+(m.pair?'  ['+m.pair+']':''),false);q=q.then(()=>speak(m.text,myLang))}break;
+ case'sent':{const s=sentEl[m.id];if(s)s.textContent=m.fail?'⚠ மொழிபெயர்ப்பு தோல்வி - அவருக்கு மூல உரை சென்றது':'→ '+m.text+(m.pair?'  ['+m.pair+']':'');break}
  case'ended':endCall(false);break}}
 
 function addLine(text,sub,mine){const w=document.createElement('div');w.className='m '+(mine?'me':'pe');
  const n=document.createElement('div');n.className='n';n.textContent=mine?'நீங்கள்':peer;
  const d=document.createElement('div');d.className='b';d.textContent=text;
  let s=null;if(sub){s=document.createElement('small');s.textContent=sub;d.appendChild(s)}
- w.appendChild(n);w.appendChild(d);$('log').appendChild(w);$('log').scrollTop=1e6;return s}
+ const tm=document.createElement('div');tm.className='tm';tm.textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ w.appendChild(n);w.appendChild(d);w.appendChild(tm);$('log').appendChild(w);$('log').scrollTop=1e6;return s}
 
 function beginCall(){stopRing();inCall=true;muted=false;$('mutb').textContent='🎤 மைக் ஆன்';$('log').innerHTML='';sentEl={};q=Promise.resolve();speaking=false;
  $('who').textContent='📞 '+peer+' ('+nm(peerLang)+')  ⇄  நீங்கள் ('+nm(myLang)+')';show('call');
