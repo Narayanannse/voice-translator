@@ -2,7 +2,7 @@
 const http = require('http');
 const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
-const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/plain' }); r.end('Voice Translator server OK'); });
+const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/plain' }); r.end('Voice Translator server v3 OK'); });
 const wss = new WebSocketServer({ server });
 const users = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -104,8 +104,10 @@ wss.on('connection', ws => {
         ws.q = (ws.q || Promise.resolve()).then(async () => {
           const dest = ws.peer; if (!dest) return;
           const tr = await translate(text, ws.lang, dest.lang);
-          send(dest, { t: 'msg', text: tr || text, orig: text, fail: !tr });
-          send(ws, { t: 'sent', id, text: tr || '', fail: !tr });
+          const pair = ws.lang + '>' + dest.lang;
+          console.log('say', pair, JSON.stringify(text), '=>', JSON.stringify(tr));
+          send(dest, { t: 'msg', text: tr || text, orig: text, fail: !tr, pair });
+          send(ws, { t: 'sent', id, text: tr || '', fail: !tr, pair });
         }).catch(e => console.log('say error:', e.message));
         break;
       }
