@@ -1,26 +1,37 @@
-// குரல் மொழிபெயர்ப்பு சர்வர் - Node.js 18+ (இலவச Render/Railway-இல் இயங்கும்)
+// குரல் மொழிபெயர்ப்பு சர்வர் - Node.js 18+
 const http = require('http');
 const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
 const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/plain' }); r.end('Voice Translator server OK'); });
 const wss = new WebSocketServer({ server });
-const users = new Map(); // id -> ws
+const users = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
-// இலவச மொழிபெயர்ப்பு: முதலில் Google gtx (இலவசம், அதிகாரப்பூர்வமற்றது), தோல்வியுற்றால் MyMemory
+const bad = s => !s || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE|PLEASE SELECT/i.test(s);
+async function getJSON(url, ms = 6000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: c.signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+const E = encodeURIComponent;
+const engines = [
+  ['google', async (t, f, to) => (await getJSON('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + f + '&tl=' + to + '&dt=t&q=' + E(t)))[0].map(x => x[0]).join('')],
+  ['lingva', async (t, f, to) => (await getJSON('https://lingva.ml/api/v1/' + f + '/' + to + '/' + E(t))).translation],
+  ['lingva2', async (t, f, to) => (await getJSON('https://lingva.thedaviddelta.com/api/v1/' + f + '/' + to + '/' + E(t))).translation],
+  ['mymemory', async (t, f, to) => (await getJSON('https://api.mymemory.translated.net/get?q=' + E(t) + '&langpair=' + f + '|' + to + (process.env.MM_EMAIL ? '&de=' + E(process.env.MM_EMAIL) : ''))).responseData.translatedText],
+];
 async function translate(text, from, to) {
   if (from === to) return text;
-  try {
-    const u = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + from + '&tl=' + to + '&dt=t&q=' + encodeURIComponent(text);
-    const j = await (await fetch(u)).json();
-    const out = j[0].map(x => x[0]).join('');
-    if (out) return out;
-  } catch (e) {}
-  try {
-    const u = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=' + from + '|' + to;
-    const j = await (await fetch(u)).json();
-    if (j.responseData && j.responseData.translatedText) return j.responseData.translatedText;
-  } catch (e) {}
+  for (const [name, fn] of engines) {
+    try {
+      const out = await fn(text, from, to);
+      if (!bad(out)) return out;
+      console.log(name, 'rejected:', String(out).slice(0, 60));
+    } catch (e) { console.log(name, 'failed:', e.message); }
+  }
   return null;
 }
 
@@ -62,7 +73,9 @@ wss.on('connection', ws => {
         const p = ws.peer; if (!p || !m.text) return;
         const text = String(m.text).slice(0, 500);
         const tr = await translate(text, ws.lang, p.lang);
-        send(p, { t: 'msg', text: tr || text, orig: text }); break;
+        if (tr) send(p, { t: 'msg', text: tr, orig: text });
+        else console.log('ALL translators failed for:', text);
+        break;
       }
       case 'end': { if (ws.peer) { send(ws.peer, { t: 'ended' }); ws.peer.peer = null; ws.peer = null; } break; }
     }
