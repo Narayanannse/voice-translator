@@ -1,4 +1,4 @@
-// குரல் மொழிபெயர்ப்பு சர்வர் - Node.js 18+
+// குரல் மொழிபெயர்ப்பு சர்வர் v2 - Node.js 18+
 const http = require('http');
 const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
@@ -6,45 +6,63 @@ const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 
 const wss = new WebSocketServer({ server });
 const users = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const E = encodeURIComponent;
 
+// ---------- மொழிபெயர்ப்பு ----------
 const bad = s => !s || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE|PLEASE SELECT/i.test(s);
-async function getJSON(url, ms = 6000) {
+async function req(url, opt = {}, ms = 6000) {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
   try {
-    const r = await fetch(url, { signal: c.signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const r = await fetch(url, { ...opt, signal: c.signal, headers: { 'User-Agent': 'Mozilla/5.0', ...(opt.headers || {}) } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   } finally { clearTimeout(t); }
 }
-const E = encodeURIComponent;
+// இலவச சேவைகள்: எல்லாம் ஒரே நேரத்தில் முயன்று, முதலில் வருவதை எடுக்கும் (வேகம் + நம்பகத்தன்மை)
 const engines = [
-  ['google', async (t, f, to) => (await getJSON('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + f + '&tl=' + to + '&dt=t&q=' + E(t)))[0].map(x => x[0]).join('')],
-  ['lingva', async (t, f, to) => (await getJSON('https://lingva.ml/api/v1/' + f + '/' + to + '/' + E(t))).translation],
-  ['lingva2', async (t, f, to) => (await getJSON('https://lingva.thedaviddelta.com/api/v1/' + f + '/' + to + '/' + E(t))).translation],
-  ['mymemory', async (t, f, to) => (await getJSON('https://api.mymemory.translated.net/get?q=' + E(t) + '&langpair=' + f + '|' + to + (process.env.MM_EMAIL ? '&de=' + E(process.env.MM_EMAIL) : ''))).responseData.translatedText],
+  ['google', async (t, f, to) => (await req('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + f + '&tl=' + to + '&dt=t&q=' + E(t)))[0].map(x => x[0]).join('')],
+  ['lingva', async (t, f, to) => (await req('https://lingva.ml/api/v1/' + f + '/' + to + '/' + E(t))).translation],
+  ['lingva2', async (t, f, to) => (await req('https://lingva.thedaviddelta.com/api/v1/' + f + '/' + to + '/' + E(t))).translation],
+  ['mymemory', async (t, f, to) => (await req('https://api.mymemory.translated.net/get?q=' + E(t) + '&langpair=' + f + '|' + to + (process.env.MM_EMAIL ? '&de=' + E(process.env.MM_EMAIL) : ''))).responseData.translatedText],
 ];
+// விருப்பம்: இலவச Gemini key இருந்தால் பேச்சு வழக்கு தமிழ் மிக நன்றாக மொழிபெயரும்
+const GKEY = process.env.GEMINI_API_KEY;
+const GMODELS = [...new Set([process.env.GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter(Boolean))];
+const LN = { ta: 'Tamil', hi: 'Hindi', en: 'English', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', bn: 'Bengali', mr: 'Marathi', gu: 'Gujarati', pa: 'Punjabi', ur: 'Urdu' };
+async function gemini(text, from, to) {
+  const sys = 'You are a live phone-call interpreter. Translate the speaker\'s words from ' + (LN[from] || from) + ' to ' + (LN[to] || to) +
+    '. The text comes from speech recognition: it is spoken, colloquial language and may contain small recognition errors; use context to fix them. ' +
+    'Keep meaning, tone and register natural, the way a native speaker would say it in conversation. Output ONLY the translation, nothing else.';
+  for (const model of [...GMODELS]) {
+    try {
+      const r = await req('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': GKEY },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ parts: [{ text }] }], generationConfig: { temperature: 0.2 } })
+      }, 9000);
+      const out = (r.candidates[0].content.parts || []).map(p => p.text || '').join('').trim();
+      if (out) { const i = GMODELS.indexOf(model); if (i > 0) GMODELS.unshift(GMODELS.splice(i, 1)[0]); return out; }
+    } catch (e) { console.log('gemini', model, 'failed:', e.message); }
+  }
+  throw new Error('gemini unavailable');
+}
 async function translate(text, from, to) {
   if (from === to) return text;
-  for (const [name, fn] of engines) {
-    try {
-      const out = await fn(text, from, to);
-      if (!bad(out)) return out;
-      console.log(name, 'rejected:', String(out).slice(0, 60));
-    } catch (e) { console.log(name, 'failed:', e.message); }
-  }
-  return null;
+  if (GKEY) { try { return await gemini(text, from, to); } catch (e) {} }
+  try {
+    return await Promise.any(engines.map(([n, fn]) => fn(text, from, to).then(o => { if (bad(o)) throw new Error(n + ' bad'); return o; })));
+  } catch (e) { console.log('ALL free translators failed:', (e.errors || []).map(x => x.message).join(' | ')); return null; }
 }
 
+// ---------- அழைப்பு ----------
 function cleanup(ws) {
   if (ws.id && users.get(ws.id) === ws) users.delete(ws.id);
   if (ws.peer) { send(ws.peer, { t: 'ended' }); ws.peer.peer = null; ws.peer = null; }
   if (ws.calling) { send(users.get(ws.calling), { t: 'ended' }); ws.calling = null; }
 }
-
 wss.on('connection', ws => {
   ws.alive = true;
   ws.on('pong', () => (ws.alive = true));
-  ws.on('message', async raw => {
+  ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     switch (m.t) {
       case 'reg': {
@@ -70,11 +88,15 @@ wss.on('connection', ws => {
       }
       case 'reject': { const c = users.get(m.from); if (c) { c.calling = null; send(c, { t: 'rejected' }); } break; }
       case 'say': {
-        const p = ws.peer; if (!p || !m.text) return;
-        const text = String(m.text).slice(0, 500);
-        const tr = await translate(text, ws.lang, p.lang);
-        if (tr) send(p, { t: 'msg', text: tr, orig: text });
-        else console.log('ALL translators failed for:', text);
+        if (!ws.peer || !m.text) return;
+        const text = String(m.text).slice(0, 500), id = m.id;
+        // ஒவ்வொருவரின் வாக்கியங்களும் வரிசை மாறாமல் செல்லும்
+        ws.q = (ws.q || Promise.resolve()).then(async () => {
+          const dest = ws.peer; if (!dest) return;
+          const tr = await translate(text, ws.lang, dest.lang);
+          send(dest, { t: 'msg', text: tr || text, orig: text, fail: !tr });
+          send(ws, { t: 'sent', id, text: tr || '', fail: !tr });
+        }).catch(e => console.log('say error:', e.message));
         break;
       }
       case 'end': { if (ws.peer) { send(ws.peer, { t: 'ended' }); ws.peer.peer = null; ws.peer = null; } break; }
@@ -83,6 +105,5 @@ wss.on('connection', ws => {
   ws.on('close', () => cleanup(ws));
   ws.on('error', () => {});
 });
-
 setInterval(() => wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; ws.ping(); }), 30000);
-server.listen(PORT, () => console.log('Server running on', PORT));
+server.listen(PORT, () => console.log('Server running on', PORT, GKEY ? '(Gemini ON)' : '(free translators only)'));
