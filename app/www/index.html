@@ -3,47 +3,87 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>குரல் மொழிபெயர்ப்பு</title>
 <style>
-:root{--bg:#f4f1ea;--fg:#222;--card:#fff;--bt:#2b2b2b;--bf:#fff;--me:#dbeafe;--pe:#fef3c7;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
-@media(prefers-color-scheme:dark){:root{--bg:#17171b;--fg:#eee;--card:#25252b;--bt:#eee;--bf:#17171b;--me:#1e3a5f;--pe:#5b4a1a}}
+:root{--bg:#0f1b2d;--bg2:#17304f;--fg:#eef3fb;--mut:#9fb3cf;--card:#ffffff14;--line:#ffffff26;--acc:#2ec4a6;--acc2:#1a9c83;
+--bt:#2ec4a6;--bf:#06231d;--me:#1f7a6b;--mef:#fff;--pe:#f6c453;--pef:#2a2000;--red:#e5484d;
+padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}
+@media(prefers-color-scheme:light){:root:not([data-x]){--bg:#eaf2fb;--bg2:#d5e5f7;--fg:#10223a;--mut:#4b6384;--card:#ffffffcc;--line:#10223a26;--me:#1f7a6b;--pe:#ffd978}}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,"Noto Sans Tamil",sans-serif}
-.pg{display:none;padding:14px;max-width:480px;margin:auto;height:100%;flex-direction:column}
+html,body{margin:0;height:100%;background:linear-gradient(170deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--fg);font-family:system-ui,"Noto Sans Tamil",sans-serif}
+.pg{display:none;padding:16px;max-width:480px;margin:auto;height:100%;flex-direction:column;overflow:auto}
 .pg.on{display:flex}
-h1{font-size:22px;text-align:center;margin:6px 0}
-label{display:block;font-size:14px;margin:10px 0 3px}
-input,select{width:100%;padding:11px;font:inherit;border-radius:10px;border:1px solid #8886;background:var(--card);color:var(--fg)}
-button{font:inherit;font-weight:700;padding:13px;border:0;border-radius:12px;background:var(--bt);color:var(--bf);width:100%;margin-top:10px}
-.red{background:#d32f2f;color:#fff}.grn{background:#2e7d32;color:#fff}
-#dot{text-align:center;font-size:14px;margin:4px}
-.c{text-align:center;margin:auto;font-size:22px}
-#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px 0}
-.b{padding:10px 12px;border-radius:14px;max-width:85%;font-size:17px}
-.b small{display:block;opacity:.65;font-size:12px;margin-top:3px}
-.me{background:var(--me);align-self:flex-end}.pe{background:var(--pe);align-self:flex-start}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:20px;display:none;z-index:9}
-.row{display:flex;gap:8px}
+.hero{text-align:center;padding:10px 0 4px}
+.logo{width:68px;height:68px;margin:0 auto 8px;border-radius:22px;background:linear-gradient(135deg,var(--acc),#3a86ff);display:flex;align-items:center;justify-content:center;font-size:34px;box-shadow:0 10px 30px #2ec4a655}
+h1{font-size:24px;margin:6px 0 2px;letter-spacing:.2px}
+.sub{font-size:13px;color:var(--mut);margin:0}
+#dot{display:inline-block;margin:12px auto 4px;padding:6px 14px;border-radius:99px;font-size:13px;background:var(--card);border:1px solid var(--line)}
+.dotw{text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:12px;backdrop-filter:blur(8px)}
+.card h2{font-size:15px;margin:0 0 4px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;padding:12px;font:inherit;border-radius:12px;border:1px solid var(--line);background:#00000026;color:var(--fg)}
+select option{color:#111}
+button{font:inherit;font-weight:700;padding:14px;border:0;border-radius:14px;background:var(--bt);color:var(--bf);width:100%;margin-top:12px}
+button:active{transform:scale(.98)}
+.red{background:var(--red);color:#fff}.grn{background:linear-gradient(135deg,#34d399,#10b981);color:#04251a}
+.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.c{text-align:center;margin:auto;font-size:24px;line-height:1.6}
+.pulse{display:inline-block;animation:p 1.2s infinite}@keyframes p{50%{transform:scale(1.2)}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:8px 2px}
+.m{display:flex;flex-direction:column;max-width:82%}
+.m.me{align-self:flex-end;align-items:flex-end}.m.pe{align-self:flex-start;align-items:flex-start}
+.n{font-size:12px;font-weight:700;color:var(--mut);margin:0 8px 3px}
+.b{padding:10px 14px;border-radius:18px;font-size:17px;line-height:1.4}
+.me .b{background:var(--me);color:var(--mef);border-bottom-right-radius:5px}
+.pe .b{background:var(--pe);color:var(--pef);border-bottom-left-radius:5px}
+.b small{display:block;opacity:.75;font-size:12px;margin-top:5px}
+#ls{text-align:center;font-size:13px;color:var(--mut);min-height:22px;padding:4px}
+#who{font-size:17px;text-align:center;margin:4px 0 0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:20px;display:none;z-index:9;max-width:90%;text-align:center}
+.row{display:flex;gap:10px}
+.cr{margin-top:auto;padding-top:18px}
+.crc{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:20px;background:linear-gradient(135deg,#ffffff1c,#ffffff08);border:1px solid var(--line)}
+.av{position:relative;width:64px;height:64px;border-radius:50%;background:#6b4fbb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex:none;border:2px solid var(--acc)}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.crc small{display:block;font-size:12px;color:var(--mut)}
+.crc b{display:block;font-size:19px}
+.crc em{font-style:normal;font-size:13px;color:var(--acc)}
 </style></head><body>
 
 <div id="home" class="pg on">
- <h1>🌐 குரல் மொழிபெயர்ப்பு</h1>
- <div id="dot">⚪ இணைக்கப்படவில்லை</div>
- <label>என் ID (எ.கா: bala123)</label><input id="myid" autocapitalize="off">
- <label>நான் பேசும் மொழி</label><select id="mylang"></select>
- <label>சர்வர் முகவரி (wss://...)</label><input id="srv" placeholder="wss://your-app.onrender.com" autocapitalize="off">
- <button id="saveb">💾 சேமி & இணை</button>
- <label style="margin-top:22px">நண்பரின் ID</label><input id="frid" autocapitalize="off">
- <button id="callb" class="grn">📞 அழை</button>
+ <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p></div>
+ <div class="dotw"><span id="dot">⚪ இணைக்கப்படவில்லை</span></div>
+
+ <div class="card">
+  <h2>⚙️ என் அமைப்பு</h2>
+  <label>என் ID (எ.கா: bala123)</label><input id="myid" autocapitalize="off">
+  <label>நான் பேசும் மொழி</label><select id="mylang"></select>
+  <label>சர்வர் முகவரி (wss://...)</label><input id="srv" placeholder="wss://your-app.onrender.com" autocapitalize="off">
+  <button id="saveb">💾 சேமி & இணை</button>
+ </div>
+
+ <div class="card">
+  <h2>📞 அழைப்பு</h2>
+  <label>நண்பரின் ID</label><input id="frid" autocapitalize="off">
+  <button id="callb" class="grn">📞 அழை</button>
+ </div>
+
+ <div class="cr"><div class="crc">
+  <div class="av"><span>SH</span><img src="data:image/jpeg;base64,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" alt="Sri Hari"></div>
+  <div><small>Created by</small><b>Sri Hari</b><em>Sri Hari Company</em></div>
+ </div></div>
 </div>
 
-<div id="calling" class="pg"><div class="c">📞 <span id="cname"></span><br>அழைக்கிறது...</div><button id="cancelb" class="red">❌ ரத்து</button></div>
+<div id="calling" class="pg"><div class="c"><span class="pulse">📞</span> <span id="cname"></span><br>அழைக்கிறது...</div><button id="cancelb" class="red">❌ ரத்து</button></div>
 
-<div id="incoming" class="pg"><div class="c">📲 <span id="iname"></span><br>அழைக்கிறார்!</div>
+<div id="incoming" class="pg"><div class="c"><span class="pulse">📲</span> <span id="iname"></span><br>அழைக்கிறார்!</div>
  <div class="row"><button id="accb" class="grn">✅ ஏற்று</button><button id="rejb" class="red">❌ மறு</button></div></div>
 
 <div id="call" class="pg">
  <h1 id="who"></h1>
  <div id="log"></div>
- <div class="row"><button id="mutb">🎤 மைக் ஆன்</button><button id="endb" class="red">📵 முடி</button></div>
+ <div id="ls"></div>
+ <div class="row"><button id="mutb" class="ghost">🎤 மைக் ஆன்</button><button id="endb" class="red">📵 முடி</button></div>
 </div>
 <div id="toast"></div>
 
@@ -54,13 +94,13 @@ const CAP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePla
 const SR=CAP?Capacitor.Plugins.SpeechRecognition:null, TTS=CAP?Capacitor.Plugins.TextToSpeech:null;
 const loc=c=>(LANGS.find(l=>l[0]==c)||[c,c,c])[1], nm=c=>(LANGS.find(l=>l[0]==c)||[c,c,c])[2];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let ws,me,myLang,peer,peerLang,inCall=false,speaking=false,muted=false,rec,q=Promise.resolve(),ringT,retry,ac;
+let ws,me,myLang,peer,peerLang,inCall=false,speaking=false,muted=false,rec,q=Promise.resolve(),ringT,retry,ac,wl,sid=0,sentEl={},ttsChk={};
 LANGS.forEach(l=>{const o=document.createElement('option');o.value=l[0];o.textContent=l[2];$('mylang').appendChild(o)});
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem('vt_'+k)||'';localStorage.setItem('vt_'+k,v)}catch(e){return ''}};
 $('myid').value=ls('id');$('srv').value=ls('srv');$('mylang').value=ls('lang')||'ta';
 function show(id){document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==id))}
-function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2800)}
-const dot=t=>$('dot').textContent=t;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',4000)}
+const dot=t=>$('dot').textContent=t, status=t=>$('ls').textContent=t;
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 
 function connect(){clearTimeout(retry);const url=$('srv').value.trim();if(!url||!me)return;
@@ -70,13 +110,16 @@ function connect(){clearTimeout(retry);const url=$('srv').value.trim();if(!url||
  ws.onopen=()=>{send({t:'reg',id:me,lang:myLang});dot('🟢 இணைந்தது - அழைப்புகளைப் பெறலாம்')};
  ws.onclose=()=>{dot('🔴 துண்டிக்கப்பட்டது - மீண்டும் முயல்கிறது');if(inCall)endCall(false);retry=setTimeout(connect,3000)};
  ws.onmessage=e=>on(JSON.parse(e.data))}
-setInterval(()=>send({t:'ping'}),25000);
+setInterval(()=>send({t:'ping'}),20000);
 
+// மொழியை மாற்றினால் உடனே சர்வருக்கு தெரியப்படுத்தும் (முன்பு 'சேமி' அழுத்தாவிட்டால் பழைய மொழியே இருந்தது)
+$('mylang').onchange=()=>{myLang=$('mylang').value;ls('lang',myLang);send({t:'lang',lang:myLang})};
 $('saveb').onclick=()=>{me=$('myid').value.trim().toLowerCase();myLang=$('mylang').value;
  if(!me||!$('srv').value.trim())return toast('ID மற்றும் சர்வர் முகவரி தேவை');
  ls('id',me);ls('srv',$('srv').value.trim());ls('lang',myLang);connect()};
 $('callb').onclick=()=>{const f=$('frid').value.trim().toLowerCase();
  if(!ws||ws.readyState!==1)return toast('முதலில் சர்வருடன் இணையவும்');if(!f)return toast('நண்பரின் ID உள்ளிடவும்');
+ myLang=$('mylang').value;send({t:'lang',lang:myLang});
  peer=f;$('cname').textContent=f;send({t:'call',to:f});show('calling')};
 $('cancelb').onclick=()=>{send({t:'cancel'});show('home')};
 $('accb').onclick=()=>{stopRing();send({t:'accept',from:peer})};
@@ -90,34 +133,52 @@ function on(m){switch(m.t){
  case'rejected':show('home');toast('அழைப்பு நிராகரிக்கப்பட்டது');break;
  case'unavail':show('home');toast('அவர் ஆன்லைனில் இல்லை / ID தவறு');break;
  case'busy':show('home');toast('அவர் வேறு அழைப்பில் உள்ளார்');break;
- case'msg':addLine(m.text,m.orig,false);q=q.then(()=>speak(m.text,myLang));break;
+ case'msg':
+  if(m.fail){addLine(m.text,'⚠ மொழிபெயர்ப்பு கிடைக்கவில்லை - அவர் சொன்னது (மூல மொழியில்)',false)}
+  else{addLine(m.text,m.orig,false);q=q.then(()=>speak(m.text,myLang))}break;
+ case'sent':{const s=sentEl[m.id];if(s)s.textContent=m.fail?'⚠ மொழிபெயர்ப்பு தோல்வி - அவருக்கு மூல உரை சென்றது':'→ '+m.text;break}
  case'ended':endCall(false);break}}
 
-function addLine(text,sub,mine){const d=document.createElement('div');d.className='b '+(mine?'me':'pe');d.textContent=text;
- if(sub){const s=document.createElement('small');s.textContent=sub;d.appendChild(s)}$('log').appendChild(d);$('log').scrollTop=1e6}
+function addLine(text,sub,mine){const w=document.createElement('div');w.className='m '+(mine?'me':'pe');
+ const n=document.createElement('div');n.className='n';n.textContent=mine?'நீங்கள்':peer;
+ const d=document.createElement('div');d.className='b';d.textContent=text;
+ let s=null;if(sub){s=document.createElement('small');s.textContent=sub;d.appendChild(s)}
+ w.appendChild(n);w.appendChild(d);$('log').appendChild(w);$('log').scrollTop=1e6;return s}
 
-function beginCall(){stopRing();inCall=true;muted=false;$('mutb').textContent='🎤 மைக் ஆன்';$('log').innerHTML='';
- $('who').textContent='📞 '+peer+' ('+nm(peerLang)+')';show('call');listen()}
-function endCall(notify){stopRing();const was=inCall;inCall=false;if(notify&&(was||true))send({t:'end'});
+function beginCall(){stopRing();inCall=true;muted=false;$('mutb').textContent='🎤 மைக் ஆன்';$('log').innerHTML='';sentEl={};q=Promise.resolve();speaking=false;
+ $('who').textContent='📞 '+peer+' ('+nm(peerLang)+')  ⇄  நீங்கள் ('+nm(myLang)+')';show('call');
+ if(peerLang===myLang)toast('⚠ இருவரும் ஒரே மொழியைத் தேர்ந்தெடுத்துள்ளீர்கள் - மொழிபெயர்ப்பு நடக்காது');
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}
+ listen()}
+function endCall(notify){stopRing();const was=inCall;inCall=false;if(notify)send({t:'end'});
  try{SR&&SR.stop()}catch(e){}try{rec&&(rec.onend=null,rec.stop())}catch(e){}try{TTS&&TTS.stop()}catch(e){}
- try{speechSynthesis.cancel()}catch(e){}show('home');if(was)toast('அழைப்பு முடிந்தது')}
-function say(t){t=(t||'').trim();if(!t)return;addLine(t,null,true);send({t:'say',text:t})}
+ try{speechSynthesis.cancel()}catch(e){}try{wl&&wl.release()}catch(e){}wl=null;show('home');if(was)toast('அழைப்பு முடிந்தது')}
+function say(t){t=(t||'').trim();if(!t)return;const id=++sid;sentEl[id]=addLine(t,'⏳ மொழிபெயர்க்கிறது...',true);send({t:'say',text:t,id,lang:myLang})}
 
 async function listen(){
  if(CAP){try{const p=await SR.requestPermissions();if(p.speechRecognition==='denied')return toast('மைக் அனுமதி தேவை')}catch(e){}
-  while(inCall){if(speaking||muted){await sleep(300);continue}
-   try{const r=await SR.start({language:loc(myLang),maxResults:1,prompt:'',partialResults:false,popup:false});
-    const t=r&&r.matches&&r.matches[0];if(t&&inCall&&!speaking&&!muted)say(t)}catch(e){await sleep(600)}}
+  while(inCall){if(speaking){status('🔊 ஒலிக்கிறது...');await sleep(250);continue}
+   if(muted){status('🔇 மைக் ஆஃப்');await sleep(300);continue}
+   try{status('🎤 கேட்கிறது... பேசுங்கள்');
+    const r=await SR.start({language:loc(myLang),maxResults:1,prompt:'',partialResults:false,popup:false});
+    const t=r&&r.matches&&r.matches[0];if(t&&inCall&&!speaking&&!muted)say(t)}
+   catch(e){await sleep(300)}}
  }else{const W=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!W)return toast('Chrome பயன்படுத்தவும் (குரல் அறிதல் இல்லை)');
-  rec=new W();rec.lang=loc(myLang);rec.continuous=true;rec.interimResults=false;
+  rec=new W();rec.lang=loc(myLang);rec.continuous=true;rec.interimResults=false;status('🎤 கேட்கிறது... பேசுங்கள்');
   rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal&&!speaking&&!muted)say(r[0].transcript)}};
   rec.onend=()=>{if(inCall)try{rec.start()}catch(e){}};rec.start()}}
 
-async function speak(text,lang){speaking=true;
- try{if(TTS){try{await SR.stop()}catch(e){}await TTS.speak({text,lang:loc(lang),rate:1,pitch:1,volume:1})}
-  else await new Promise(r=>{const u=new SpeechSynthesisUtterance(text);u.lang=loc(lang);u.onend=r;u.onerror=r;speechSynthesis.speak(u)})}catch(e){}
- await sleep(250);speaking=false}
+// குரலில் சொல்வது - ஒரு வாக்கியம் சிக்கிக்கொண்டாலும் 'speaking' பூட்டு தானாக விடுபடும்
+async function speak(text,lang){speaking=true;const limit=4000+text.length*140;
+ try{if(TTS){try{await SR.stop()}catch(e){}
+   if(!ttsChk[lang]){ttsChk[lang]=1;try{const s=await TTS.isLanguageSupported({lang:loc(lang)});
+    if(s&&s.supported===false)toast('⚠ '+nm(lang)+' குரல் தரவு இல்லை. Settings → Text-to-speech → Google → Install voice data')}catch(e){}}
+   await Promise.race([TTS.speak({text,lang:loc(lang),rate:1,pitch:1,volume:1}),sleep(limit)]);
+   try{await TTS.stop()}catch(e){}
+  }else await Promise.race([new Promise(r=>{const u=new SpeechSynthesisUtterance(text);u.lang=loc(lang);u.onend=r;u.onerror=r;speechSynthesis.speak(u)}),sleep(limit)])}
+ catch(e){}
+ await sleep(300);speaking=false}
 
 function beep(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();setTimeout(()=>o.stop(),350)}catch(e){}}
 function ring(){stopRing();const f=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}beep()};f();ringT=setInterval(f,2000)}
