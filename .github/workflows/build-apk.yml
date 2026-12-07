@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - run: npm install --legacy-peer-deps
+      - name: Push plugin only when Firebase config exists (otherwise app crashes on open)
+        run: if [ ! -f google-services.json ]; then npm uninstall @capacitor/push-notifications --legacy-peer-deps; echo "push plugin removed (no google-services.json)"; fi
       - run: npx cap add android
       - name: Permissions + speech/TTS service queries
         run: |
