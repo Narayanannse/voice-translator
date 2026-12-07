@@ -8,6 +8,37 @@ const users = new Map();
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const E = encodeURIComponent;
 
+// ---------- Push அறிவிப்பு (Firebase) - FIREBASE_KEY இருந்தால் மட்டும் இயங்கும் ----------
+let fb = null;
+try {
+  if (process.env.FIREBASE_KEY) {
+    const admin = require('firebase-admin');
+    admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_KEY)) });
+    fb = admin; console.log('Firebase push ON');
+  }
+} catch (e) { console.log('Firebase init failed:', e.message); }
+const tokens = new Map();      // id -> fcm token (நினைவகம்)
+const pending = new Map();     // callee id -> { caller: ws, t: timer }
+async function saveToken(id, token) {
+  if (tokens.get(id) === token) return;
+  tokens.set(id, token);
+  if (fb) try { await fb.firestore().collection('vt_tokens').doc(id).set({ token, at: Date.now() }); } catch (e) { console.log('saveToken:', e.message); }
+}
+async function getToken(id) {
+  if (tokens.has(id)) return tokens.get(id);
+  if (fb) try { const d = await fb.firestore().collection('vt_tokens').doc(id).get(); if (d.exists) { tokens.set(id, d.data().token); return d.data().token; } } catch (e) { console.log('getToken:', e.message); }
+  return null;
+}
+async function pushCall(id, from) {
+  const token = await getToken(id); if (!fb || !token) return false;
+  try {
+    await fb.messaging().send({ token, data: { type: 'call', from }, android: { priority: 'high', ttl: 45000,
+      notification: { channelId: 'calls', title: '\u{1F4DE} ' + from + ' அழைக்கிறார்', body: 'தொட்டு ஆப்பை திறக்கவும்', sound: 'default', defaultVibrateTimings: true } } });
+    return true;
+  } catch (e) { console.log('push failed:', e.message); if (/registration-token|not-registered/i.test(e.message)) { tokens.delete(id); if (fb) fb.firestore().collection('vt_tokens').doc(id).delete().catch(() => {}); } return false; }
+}
+function clearPending(id) { const p = pending.get(id); if (p) { clearTimeout(p.t); pending.delete(id); } }
+
 // ---------- மொழிபெயர்ப்பு ----------
 const bad = s => !s || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE|PLEASE SELECT/i.test(s);
 async function req(url, opt = {}, ms = 6000) {
@@ -66,7 +97,7 @@ async function translate(text, from, to) {
 function cleanup(ws) {
   if (ws.id && users.get(ws.id) === ws) users.delete(ws.id);
   if (ws.peer) { send(ws.peer, { t: 'ended' }); ws.peer.peer = null; ws.peer = null; }
-  if (ws.calling) { send(users.get(ws.calling), { t: 'ended' }); ws.calling = null; }
+  if (ws.calling) { clearPending(ws.calling); send(users.get(ws.calling), { t: 'ended' }); ws.calling = null; }
 }
 wss.on('connection', ws => {
   ws.alive = true;
@@ -78,16 +109,30 @@ wss.on('connection', ws => {
         const id = String(m.id || '').trim().toLowerCase().slice(0, 30);
         if (!id) return;
         const old = users.get(id); if (old && old !== ws) { try { old.close(); } catch {} }
-        ws.id = id; ws.lang = m.lang || 'en'; users.set(id, ws); send(ws, { t: 'ok' }); break;
+        ws.id = id; ws.lang = m.lang || 'en'; users.set(id, ws); send(ws, { t: 'ok' });
+        if (m.token) saveToken(id, String(m.token));
+        // ஆப் மூடியிருந்தபோது வந்த அழைப்பு காத்திருந்தால் இப்போது ரிங் காட்டும்
+        { const p = pending.get(id); if (p && p.caller.calling === id && p.caller.readyState === 1) { clearPending(id); send(ws, { t: 'incoming', from: p.caller.id, lang: p.caller.lang }); } }
+        break;
       }
       case 'lang': ws.lang = m.lang || ws.lang; break;
       case 'call': {
         const to = String(m.to || '').trim().toLowerCase(), target = users.get(to);
-        if (!target || to === ws.id) return send(ws, { t: 'unavail' });
+        if (to === ws.id) return send(ws, { t: 'unavail' });
+        if (!target) {
+          // ஆப் மூடியிருந்தால் push அனுப்பி 45 விநாடி காத்திருக்கும்
+          if (!fb) return send(ws, { t: 'unavail' });
+          pushCall(to, ws.id).then(ok => {
+            if (!ok) return send(ws, { t: 'unavail' });
+            clearPending(to); ws.calling = to;
+            pending.set(to, { caller: ws, t: setTimeout(() => { pending.delete(to); if (ws.calling === to) { ws.calling = null; send(ws, { t: 'unavail' }); } }, 45000) });
+          });
+          return;
+        }
         if (target.peer || ws.peer) return send(ws, { t: 'busy' });
         ws.calling = to; send(target, { t: 'incoming', from: ws.id, lang: ws.lang }); break;
       }
-      case 'cancel': { send(users.get(ws.calling), { t: 'ended' }); ws.calling = null; break; }
+      case 'cancel': { clearPending(ws.calling); send(users.get(ws.calling), { t: 'ended' }); ws.calling = null; break; }
       case 'accept': {
         const caller = users.get(m.from);
         if (!caller || caller.calling !== ws.id) return send(ws, { t: 'ended' });

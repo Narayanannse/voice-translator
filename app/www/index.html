@@ -52,7 +52,7 @@ button:active{transform:scale(.98)}
 </style></head><body>
 
 <div id="home" class="pg on">
- <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p><p class="sub" id="ver" style="margin-top:6px;color:var(--acc)">✅ புதிய பதிப்பு v3</p></div>
+ <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p><p class="sub" id="ver" style="margin-top:6px;color:var(--acc)">✅ புதிய பதிப்பு v4</p></div>
  <div class="dotw"><span id="dot">⚪ இணைக்கப்படவில்லை</span></div>
 
  <div class="card">
@@ -67,6 +67,7 @@ button:active{transform:scale(.98)}
   <h2>📞 அழைப்பு</h2>
   <label>நண்பரின் ID</label><input id="frid" autocapitalize="off">
   <button id="callb" class="grn">📞 அழை</button>
+  <button id="testb" class="ghost">🔊 குரல் சோதனை (Voice test)</button>
  </div>
 
  <div class="cr"><div class="crc">
@@ -108,7 +109,7 @@ function connect(){clearTimeout(retry);const url=$('srv').value.trim();if(!url||
  try{ws&&(ws.onclose=null,ws.close())}catch(e){}
  dot('🟡 இணைக்கிறது... (முதல் முறை 1 நிமிடம் ஆகலாம்)');
  ws=new WebSocket(url);
- ws.onopen=()=>{send({t:'reg',id:me,lang:myLang});dot('🟢 இணைந்தது - அழைப்புகளைப் பெறலாம்')};
+ ws.onopen=()=>{send({t:'reg',id:me,lang:myLang,token:fcm||ls('fcm')});dot('🟢 இணைந்தது - அழைப்புகளைப் பெறலாம்')};
  ws.onclose=()=>{dot('🔴 துண்டிக்கப்பட்டது - மீண்டும் முயல்கிறது');if(inCall)endCall(false);retry=setTimeout(connect,3000)};
  ws.onmessage=e=>on(JSON.parse(e.data))}
 setInterval(()=>send({t:'ping'}),20000);
@@ -171,20 +172,47 @@ async function listen(){
   rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal&&!speaking&&!muted)say(r[0].transcript)}};
   rec.onend=()=>{if(inCall)try{rec.start()}catch(e){}};rec.start()}}
 
-// குரலில் சொல்வது - ஒரு வாக்கியம் சிக்கிக்கொண்டாலும் 'speaking' பூட்டு தானாக விடுபடும்
-async function speak(text,lang){speaking=true;const limit=4000+text.length*140;
- try{if(TTS){try{await SR.stop()}catch(e){}
+// குரலில் சொல்வது - பிழை வந்தால் இனி மறைக்காது (toast-ல் காட்டும்), Web TTS fallback உண்டு
+async function speak(text,lang){speaking=true;const limit=5000+text.length*160;let ok=false,err='';
+ try{
+  if(CAP&&!TTS)err='TextToSpeech plugin APK-ல் சேர்க்கப்படவில்லை';
+  if(TTS){
+   try{await SR.stop()}catch(e){}
+   await sleep(200);
    if(!ttsChk[lang]){ttsChk[lang]=1;try{const s=await TTS.isLanguageSupported({lang:loc(lang)});
     if(s&&s.supported===false)toast('⚠ '+nm(lang)+' குரல் தரவு இல்லை. Settings → Text-to-speech → Google → Install voice data')}catch(e){}}
-   await Promise.race([TTS.speak({text,lang:loc(lang),rate:1,pitch:1,volume:1}),sleep(limit)]);
+   try{await Promise.race([TTS.speak({text,lang:loc(lang),rate:1,pitch:1,volume:1}),sleep(limit).then(()=>{throw new Error('நேரம் முடிந்தது')})]);ok=true}
+   catch(e){err=(e&&(e.message||e.errorMessage))||String(e)}
    try{await TTS.stop()}catch(e){}
-  }else await Promise.race([new Promise(r=>{const u=new SpeechSynthesisUtterance(text);u.lang=loc(lang);u.onend=r;u.onerror=r;speechSynthesis.speak(u)}),sleep(limit)])}
- catch(e){}
- await sleep(300);speaking=false}
+  }
+  if(!ok&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
+   try{speechSynthesis.cancel();
+    await Promise.race([new Promise((res,rej)=>{const u=new SpeechSynthesisUtterance(text);u.lang=loc(lang);u.onend=res;u.onerror=ev=>rej(new Error(ev.error||'web tts'));speechSynthesis.speak(u)}),sleep(limit).then(()=>{throw new Error('web tts நேரம்')})]);ok=true}
+   catch(e){err=err||e.message}
+  }
+ }catch(e){err=err||String(e)}
+ if(!ok)toast('🔇 குரல் ஒலிக்கவில்லை: '+err);
+ await sleep(300);speaking=false;return ok}
+
+$('testb').onclick=async()=>{const l=$('mylang').value;const t={ta:'வணக்கம், குரல் சோதனை',hi:'नमस्ते, आवाज़ की जाँच',en:'Hello, voice test'}[l]||'Hello, voice test';
+ toast('🔊 சோதிக்கிறது...');if(await speak(t,l))toast('✅ குரல் வேலை செய்கிறது')};
 
 function beep(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();setTimeout(()=>o.stop(),350)}catch(e){}}
 function ring(){stopRing();const f=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}beep()};f();ringT=setInterval(f,2000)}
 function stopRing(){clearInterval(ringT)}
 
+// ---- Push அறிவிப்பு (ஆப் மூடியிருந்தாலும் அழைப்பு வர) ----
+const PN=CAP?Capacitor.Plugins.PushNotifications:null;let fcm=ls('fcm');
+async function initPush(){if(!PN)return;
+ try{const p=await PN.requestPermissions();if(p.receive!=='granted')return toast('அறிவிப்பு அனுமதி தேவை (அழைப்பு வர)');
+  try{await PN.createChannel({id:'calls',name:'Incoming calls',description:'அழைப்பு அறிவிப்பு',importance:5,vibration:true,visibility:1})}catch(e){}
+  PN.addListener('registration',t=>{fcm=t.value;ls('fcm',fcm);if(me)send({t:'reg',id:me,lang:myLang,token:fcm})});
+  PN.addListener('registrationError',e=>toast('Push பிழை: '+(e&&e.error||'')));
+  PN.addListener('pushNotificationActionPerformed',()=>{if(!ws||ws.readyState!==1)connect()});
+  await PN.register()}catch(e){}}
+// ஆப் மீண்டும் திறந்தால் / அறிவிப்பைத் தொட்டால் உடனே இணை
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&(!ws||ws.readyState!==1))connect()});
+
 if(ls('id')&&ls('srv')){me=ls('id');myLang=ls('lang')||'ta';connect()}
+initPush();
 </script></body></html>
