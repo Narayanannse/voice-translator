@@ -70,7 +70,7 @@ button:active{transform:scale(.98)}
 </div>
 
 <div id="home" class="pg">
- <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p><p class="sub" id="ver" style="margin-top:6px;color:var(--acc)">✅ புதிய பதிப்பு v6</p></div>
+ <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p><p class="sub" id="ver" style="margin-top:6px;color:var(--acc)">✅ புதிய பதிப்பு v6.1</p></div>
  <div class="dotw"><span id="dot">⚪ இணைக்கப்படவில்லை</span></div>
 
  <div class="card">
@@ -86,6 +86,7 @@ button:active{transform:scale(.98)}
   <label>நண்பரின் எண்</label><input id="frid" autocapitalize="off">
   <button id="callb" class="grn">📞 அழை</button>
   <button id="testb" class="ghost">🔊 குரல் சோதனை (Voice test)</button>
+  <div id="dbg2" style="margin-top:8px;font-size:15px;font-weight:600;word-break:break-word"></div>
  </div>
 
  <div class="cr"><div class="crc">
@@ -243,11 +244,11 @@ async function speak(text,lang){speaking=true;const limit=6000+text.length*160;c
    catch(e){err=err||e.message}
   }
  }catch(e){err=err||String(e)}
- const d=$('dbg');if(d)d.textContent=ok?'🔈 '+used+' குரல் ('+(Date.now()-t0)+'ms)':'🔇 '+err;
+ const msg=ok?'🔈 '+used+' குரல் ('+(Date.now()-t0)+'ms)':'🔇 '+err;['dbg','dbg2'].forEach(i=>{const d=$(i);if(d)d.textContent=msg});
  if(!ok)toast('🔇 குரல் ஒலிக்கவில்லை: '+err);
  await sleep(120);speaking=false;return ok}
 
-$('testb').onclick=async()=>{const l=$('mylang').value;const t={ta:'வணக்கம், குரல் சோதனை',hi:'नमस्ते, आवाज़ की जाँच',en:'Hello, voice test'}[l]||'Hello, voice test';
+$('testb').onclick=async()=>{$('dbg2').textContent='⏳ சோதிக்கிறது... (10 விநாடி வரை காத்திருங்கள்)';const l=$('mylang').value;const t={ta:'வணக்கம், குரல் சோதனை',hi:'नमस्ते, आवाज़ की जाँच',en:'Hello, voice test'}[l]||'Hello, voice test';
  toast('🔊 சோதிக்கிறது...');const ok=await speak(t,l);if(ok)toast('✅ குரல் வேலை செய்கிறது')};
 
 function beep(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();setTimeout(()=>o.stop(),350)}catch(e){}}
