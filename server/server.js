@@ -33,7 +33,7 @@ async function pushCall(id, from) {
   const token = await getToken(id); if (!fb || !token) return false;
   try {
     await fb.messaging().send({ token, data: { type: 'call', from }, android: { priority: 'high', ttl: 45000,
-      notification: { channelId: 'calls', title: '\u{1F4DE} ' + from + ' அழைக்கிறார்', body: 'தொட்டு ஆப்பை திறக்கவும்', sound: 'default', defaultVibrateTimings: true } } });
+      notification: { channelId: 'calls', title: '\u{1F4DE} ' + from + ' அழைக்கிறார்', body: 'தொட்டு ஆப்பை திறக்கவும்', sound: 'ringtone', defaultVibrateTimings: true } } });
     return true;
   } catch (e) { console.log('push failed:', e.message); if (/registration-token|not-registered/i.test(e.message)) { tokens.delete(id); if (fb) fb.firestore().collection('vt_tokens').doc(id).delete().catch(() => {}); } return false; }
 }
@@ -70,6 +70,21 @@ async function createAcc(name, email, pw) {
     if (memAcc.has(name)) throw new Error('NAME'); if (memMail.has(eh)) throw new Error('MAIL');
     memAcc.set(name, rec); memMail.set(eh, name);
   }
+}
+// மெயில் அனுப்ப (இலவச Brevo API - HTTPS, Render-ல் தடை இல்லை). BREVO_API_KEY + MAIL_FROM இருந்தால் மட்டும் சரிபார்ப்பு இயங்கும்
+const MAILER = !!(process.env.BREVO_API_KEY && process.env.MAIL_FROM);
+async function sendMail(to, subject, text) {
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: { name: 'Voice Translator', email: process.env.MAIL_FROM }, to: [{ email: to }], subject, textContent: text }) });
+  if (!r.ok) throw new Error('mail ' + r.status + ' ' + (await r.text()).slice(0, 200));
+}
+const pendingReg = new Map(); // email -> { salt, hash, code, exp, tries }
+async function createAccAuto(email, pw) {
+  for (let i = 0; i < 8; i++) {
+    const name = String(100000 + crypto.randomInt(900000));
+    try { await createAcc(name, email, pw); return name; } catch (e) { if (e.message !== 'NAME') throw e; }
+  }
+  throw new Error('id busy');
 }
 const aerr = e => e.message === 'NAME' ? '❌ இந்த பெயர் ஏற்கனவே எடுக்கப்பட்டது - வேறு பெயர் முயலுங்கள்' : e.message === 'MAIL' ? 'இந்த மெயில் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது - உள்நுழையுங்கள்' : (console.log('auth error:', e.message), 'சர்வர் பிழை - சிறிது நேரம் கழித்து முயலுங்கள்');
 function clearPending(id) { const p = pending.get(id); if (p) { clearTimeout(p.t); pending.delete(id); } }
@@ -158,11 +173,28 @@ wss.on('connection', ws => {
       }
       case 'register': {
         if ((ws.tries = (ws.tries || 0) + 1) > 20) return ws.close();
-        const n = String(m.name || '').trim().toLowerCase(), email = String(m.email || '').trim().toLowerCase(), pw = String(m.password || '');
-        if (!NAME_RE.test(n)) return send(ws, { t: 'autherr', msg: 'பயனர் பெயர்: 3-20 எழுத்து / எண் / _ மட்டும்' });
+        const email = String(m.email || '').trim().toLowerCase(), pw = String(m.password || '');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(ws, { t: 'autherr', msg: 'சரியான மெயில் ஐடி தேவை' });
         if (pw.length < 6) return send(ws, { t: 'autherr', msg: 'Password குறைந்தது 6 எழுத்து' });
-        createAcc(n, email, pw).then(() => send(ws, { t: 'authok', auth: makeToken(n), name: n })).catch(e => send(ws, { t: 'autherr', msg: aerr(e) }));
+        (async () => {
+          if (await nameByMail(email)) throw new Error('MAIL');
+          if (!MAILER) { const id = await createAccAuto(email, pw); return send(ws, { t: 'authok', auth: makeToken(id), name: id }); }
+          const code = String(crypto.randomInt(100000, 1000000));
+          pendingReg.set(email, { pw, code, exp: Date.now() + 10 * 60000, tries: 0 });
+          if (process.env.MAIL_DEBUG) console.log('CODE', email, code);
+          else await sendMail(email, 'Voice Translator - உங்கள் சரிபார்ப்பு குறியீடு', 'உங்கள் குறியீடு: ' + code + '\n(10 நிமிடம் மட்டும் செல்லும்)\nYour verification code: ' + code);
+          send(ws, { t: 'needcode', email });
+        })().catch(e => send(ws, { t: 'autherr', msg: aerr(e) }));
+        break;
+      }
+      case 'verify': {
+        if ((ws.tries = (ws.tries || 0) + 1) > 20) return ws.close();
+        const email = String(m.email || '').trim().toLowerCase(), p = pendingReg.get(email);
+        if (!p || Date.now() > p.exp) return send(ws, { t: 'autherr', msg: 'குறியீடு காலாவதி - மீண்டும் பதிவு செய்யுங்கள்' });
+        if (++p.tries > 5) { pendingReg.delete(email); return send(ws, { t: 'autherr', msg: 'அதிக தவறு - மீண்டும் பதிவு செய்யுங்கள்' }); }
+        if (String(m.code || '').trim() !== p.code) return send(ws, { t: 'autherr', msg: '❌ குறியீடு தவறு' });
+        pendingReg.delete(email);
+        createAccAuto(email, p.pw).then(id => send(ws, { t: 'authok', auth: makeToken(id), name: id })).catch(e => send(ws, { t: 'autherr', msg: aerr(e) }));
         break;
       }
       case 'login': {

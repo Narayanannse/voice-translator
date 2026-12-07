@@ -57,12 +57,12 @@ button:active{transform:scale(.98)}
 </style></head><body>
 
 <div id="auth" class="pg">
- <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">உள்நுழைக / புதிதாக பதிவு செய்க</p></div>
+ <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">மெயிலால் உள்நுழைக - உங்களுக்கு 6 இலக்க தனி எண் கிடைக்கும்</p></div>
  <div class="dotw"><span id="adot">⚪ இணைக்கப்படவில்லை</span></div>
  <div class="card">
   <label>சர்வர் முகவரி (wss://...)</label><input id="asrv" placeholder="wss://your-app.onrender.com" autocapitalize="off">
   <label id="aeml">மெயில் ஐடி</label><input id="aem" autocapitalize="off" autocomplete="email">
-  <div id="unw" style="display:none"><label>உங்கள் தனித்துவமான பயனர் பெயர் (எழுத்து / எண் / _ , 3-20)</label><input id="aun" autocapitalize="off" autocomplete="off"><div id="aav" class="sub"></div></div>
+  <div id="cdw" style="display:none"><label>📧 மெயிலுக்கு வந்த 6 இலக்க குறியீடு</label><input id="acd" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
   <label>Password (குறைந்தது 6 எழுத்து)</label><input id="apw" type="password" autocomplete="current-password">
   <button id="agob">🔐 உள்நுழை</button>
   <button id="aswb" class="ghost">🆕 புதிதாக பதிவு செய்ய</button>
@@ -70,19 +70,20 @@ button:active{transform:scale(.98)}
 </div>
 
 <div id="home" class="pg">
- <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p><p class="sub" id="ver" style="margin-top:6px;color:var(--acc)">✅ புதிய பதிப்பு v5</p></div>
+ <div class="hero"><div class="logo">🌐</div><h1>குரல் மொழிபெயர்ப்பு</h1><p class="sub">நீங்கள் பேசுங்கள் - அவர் உங்கள் மொழியில் கேட்பார்</p><p class="sub" id="ver" style="margin-top:6px;color:var(--acc)">✅ புதிய பதிப்பு v6</p></div>
  <div class="dotw"><span id="dot">⚪ இணைக்கப்படவில்லை</span></div>
 
  <div class="card">
   <h2>⚙️ என் அமைப்பு</h2>
-  <label>என் பயனர் பெயர்</label><div id="myname" style="font-weight:700;font-size:18px"></div>
+  <label>என் எண் (நண்பருக்கு இதைச் சொல்லுங்கள்)</label><div id="myname" style="font-weight:700;font-size:18px"></div>
   <label>நான் பேசும் மொழி</label><select id="mylang"></select>
+  <label>🔈 குரல் இயந்திரம்</label><select id="vmode"><option value="auto">தானாக (போன் → இணையம்)</option><option value="phone">போன் குரல் மட்டும்</option><option value="online">இணைய குரல் மட்டும்</option></select>
   <button id="logoutb" class="ghost">🚪 வெளியேறு</button>
  </div>
 
  <div class="card">
   <h2>📞 அழைப்பு</h2>
-  <label>நண்பரின் ID</label><input id="frid" autocapitalize="off">
+  <label>நண்பரின் எண்</label><input id="frid" autocapitalize="off">
   <button id="callb" class="grn">📞 அழை</button>
   <button id="testb" class="ghost">🔊 குரல் சோதனை (Voice test)</button>
  </div>
@@ -102,6 +103,7 @@ button:active{transform:scale(.98)}
  <h1 id="who"></h1>
  <div id="log"></div>
  <div id="ls"></div>
+ <div id="dbg" class="tm" style="text-align:center"></div>
  <div class="bar"><input id="txt" placeholder="✍️ தட்டச்சு செய்து அனுப்புங்கள்..." autocomplete="off"><button id="sendb">➤</button></div>
  <div class="tm" style="text-align:center;margin:2px 0 6px">👆 எந்த செய்தியையும் தொட்டால் மறுபடி கேட்கலாம்</div>
  <div class="row"><button id="mutb" class="ghost">🎤 மைக் ஆன்</button><button id="endb" class="red">📵 முடி</button></div>
@@ -136,22 +138,22 @@ setInterval(()=>send({t:'ping'}),20000);
 // மொழியை மாற்றினால் உடனே சர்வருக்கு தெரியப்படுத்தும் (முன்பு 'சேமி' அழுத்தாவிட்டால் பழைய மொழியே இருந்தது)
 $('mylang').onchange=()=>{myLang=$('mylang').value;ls('lang',myLang);send({t:'lang',lang:myLang})};
 // ---------- உள்நுழைவு / பதிவு ----------
-let amode='login',chkT;
+let amode='login',stage=0;
 function whenOpen(fn,n=150){if(ws&&ws.readyState===1)return fn();if(n<=0)return toast('சர்வருடன் இணைய முடியவில்லை');if(!ws||ws.readyState>1)connect();setTimeout(()=>whenOpen(fn,n-1),500)}
-function setMode(m){amode=m;const reg=m==='reg';$('unw').style.display=reg?'block':'none';
- $('aeml').textContent=reg?'மெயில் ஐடி':'மெயில் ஐடி அல்லது பயனர் பெயர்';
- $('agob').textContent=reg?'✅ பதிவு செய்':'🔐 உள்நுழை';$('aswb').textContent=reg?'← உள்நுழைவுக்கு திரும்பு':'🆕 புதிதாக பதிவு செய்ய';$('aav').textContent=''}
+function setMode(m){amode=m;stage=0;const reg=m==='reg';$('cdw').style.display='none';
+ $('aeml').textContent=reg?'மெயில் ஐடி':'மெயில் ஐடி அல்லது உங்கள் எண்';
+ $('agob').textContent=reg?'📧 குறியீடு அனுப்பு':'🔐 உள்நுழை';$('aswb').textContent=reg?'← உள்நுழைவுக்கு திரும்பு':'🆕 புதிதாக பதிவு செய்ய'}
 function srvOk(){const u=$('asrv').value.trim();if(!u){toast('சர்வர் முகவரி தேவை');return false}if(u!==ls('srv')){ls('srv',u);try{ws&&(ws.onclose=null,ws.close())}catch(e){}ws=null;connect()}return true}
 $('aswb').onclick=()=>setMode(amode==='reg'?'login':'reg');
-$('aun').oninput=()=>{const n=$('aun').value.trim().toLowerCase();clearTimeout(chkT);
- if(!n){$('aav').textContent='';return}$('aav').textContent='⏳ பார்க்கிறது...';
- chkT=setTimeout(()=>{if(srvOk())whenOpen(()=>send({t:'check',name:n}))},450)};
-$('agob').onclick=()=>{if(!srvOk())return;const em=$('aem').value.trim(),pw=$('apw').value,nm=$('aun').value.trim().toLowerCase();
+$('agob').onclick=()=>{if(!srvOk())return;const em=$('aem').value.trim(),pw=$('apw').value;
  if(!em||!pw)return toast('மெயில் மற்றும் password தேவை');
- if(amode==='reg'){if(!nm)return toast('பயனர் பெயர் தேவை');whenOpen(()=>send({t:'register',email:em,password:pw,name:nm}))}
+ if(amode==='reg'){
+  if(stage===1){const c=$('acd').value.trim();if(c.length!==6)return toast('6 இலக்க குறியீட்டை உள்ளிடவும்');return whenOpen(()=>send({t:'verify',email:em,code:c}))}
+  toast('⏳ குறியீடு அனுப்புகிறது...');whenOpen(()=>send({t:'register',email:em,password:pw}))}
  else whenOpen(()=>send({t:'login',email:em,password:pw}))};
 function enterHome(name){me=name;$('myname').textContent=name;myLang=$('mylang').value;show('home')}
 $('logoutb').onclick=()=>{ls('auth','');ls('name','');me='';try{ws&&(ws.onclose=null,ws.close())}catch(e){}ws=null;dot('⚪ இணைக்கப்படவில்லை');setMode('login');show('auth');connect()};
+$('vmode').value=ls('vmode')||'auto';$('vmode').onchange=()=>ls('vmode',$('vmode').value);
 const sendTyped=()=>{const t=$('txt').value.trim();if(!t)return;$('txt').value='';say(t)};
 $('sendb').onclick=sendTyped;$('txt').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sendTyped()}};
 $('callb').onclick=()=>{const f=$('frid').value.trim().toLowerCase();
@@ -167,9 +169,9 @@ $('mutb').onclick=()=>{muted=!muted;$('mutb').textContent=muted?'🔇 மைக�
 function on(m){switch(m.t){
  case'incoming':peer=m.from;peerLang=m.lang;$('iname').textContent=m.from+' ('+nm(m.lang)+')';show('incoming');ring();break;
  case'authok':ls('auth',m.auth);ls('name',m.name);$('apw').value='';enterHome(m.name);send({t:'reg',auth:m.auth,lang:myLang,token:fcm||ls('fcm')});break;
- case'autherr':toast(m.msg);if(amode==='reg')$('aav').textContent=m.msg;break;
+ case'needcode':stage=1;$('cdw').style.display='block';$('agob').textContent='✅ சரிபார்';toast('📧 மெயிலுக்கு 6 இலக்க குறியீடு அனுப்பப்பட்டது');break;
+ case'autherr':toast(m.msg);break;
  case'authfail':ls('auth','');ls('name','');me='';setMode('login');show('auth');toast('மீண்டும் உள்நுழையவும்');break;
- case'avail':if(amode==='reg'&&m.name===$('aun').value.trim().toLowerCase())$('aav').textContent=m.ok?'✅ கிடைக்கிறது':'❌ '+(m.reason||'ஏற்கனவே எடுக்கப்பட்டது - வேறு பெயர் முயலுங்கள்');break;
  case'start':peer=m.peer;peerLang=m.peerLang;beginCall();break;
  case'rejected':show('home');toast('அழைப்பு நிராகரிக்கப்பட்டது');break;
  case'unavail':show('home');toast('அவர் ஆன்லைனில் இல்லை / ID தவறு');break;
@@ -205,37 +207,48 @@ async function listen(){
    try{status('🎤 கேட்கிறது... பேசுங்கள்');
     const r=await SR.start({language:loc(myLang),maxResults:1,prompt:'',partialResults:false,popup:false});
     const t=r&&r.matches&&r.matches[0];if(t&&inCall&&!speaking&&!muted)say(t)}
-   catch(e){await sleep(300)}}
+   catch(e){await sleep(120)}}
  }else{const W=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!W)return toast('Chrome பயன்படுத்தவும் (குரல் அறிதல் இல்லை)');
   rec=new W();rec.lang=loc(myLang);rec.continuous=true;rec.interimResults=false;status('🎤 கேட்கிறது... பேசுங்கள்');
   rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal&&!speaking&&!muted)say(r[0].transcript)}};
   rec.onend=()=>{if(inCall)try{rec.start()}catch(e){}};rec.start()}}
 
-// குரலில் சொல்வது - பிழை வந்தால் இனி மறைக்காது (toast-ல் காட்டும்), Web TTS fallback உண்டு
-async function speak(text,lang){speaking=true;const limit=5000+text.length*160;let ok=false,err='';
+// குரலில் சொல்வது: போன் குரல் → (சத்தம் இல்லையென்றால்) இணைய குரல் → Web TTS. கடைசி முடிவு திரையில் தெரியும்
+function chunks(t){const o=[];t=t.trim();while(t.length>180){let i=Math.max(t.lastIndexOf(' ',180),t.lastIndexOf(',',180),t.lastIndexOf('.',180));if(i<40)i=180;o.push(t.slice(0,i));t=t.slice(i).trim()}if(t)o.push(t);return o}
+function onlineOne(text,lang,limit){return new Promise((res,rej)=>{let done=false;const a=new Audio('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl='+lang+'&q='+encodeURIComponent(text));
+ const f=(fn,v)=>{if(!done){done=true;clearTimeout(t);fn(v)}};const t=setTimeout(()=>{try{a.pause()}catch(e){}f(rej,new Error('இணைய குரல் நேரம் முடிந்தது'))},limit);
+ a.onended=()=>f(res);a.onerror=()=>f(rej,new Error('இணைய குரல் பிழை'));a.play().catch(e=>f(rej,e))})}
+async function onlineSpeak(text,lang,limit){for(const c of chunks(text))await onlineOne(c,lang,limit)}
+async function speak(text,lang){speaking=true;const limit=6000+text.length*160;const mode=ls('vmode')||'auto';let ok=false,err='',used='';const t0=Date.now();
  try{
-  if(CAP&&!TTS)err='TextToSpeech plugin APK-ல் சேர்க்கப்படவில்லை';
-  if(TTS){
+  if(mode!=='online'&&TTS){
    try{await SR.stop()}catch(e){}
-   await sleep(200);
+   await sleep(100);
    if(!ttsChk[lang]){ttsChk[lang]=1;try{const s=await TTS.isLanguageSupported({lang:loc(lang)});
-    if(s&&s.supported===false)toast('⚠ '+nm(lang)+' குரல் தரவு இல்லை. Settings → Text-to-speech → Google → Install voice data')}catch(e){}}
-   try{await Promise.race([TTS.speak({text,lang:loc(lang),rate:1,pitch:1,volume:1}),sleep(limit).then(()=>{throw new Error('நேரம் முடிந்தது')})]);ok=true}
+    if(s&&s.supported===false)toast('⚠ '+nm(lang)+' போன் குரல் தரவு இல்லை → இணைய குரல் பயன்படுத்தும்')}catch(e){}}
+   const t1=Date.now();
+   try{await Promise.race([TTS.speak({text,lang:loc(lang),rate:1,pitch:1,volume:1}),sleep(limit).then(()=>{throw new Error('நேரம் முடிந்தது')})]);
+    // மிக வேகமாக முடிந்தால் = சத்தம் வரவில்லை என்று கருதி அடுத்த முறைக்கு மாறும்
+    const took=Date.now()-t1;if(mode==='auto'&&took<Math.min(250,text.length*40)){err='போன் குரல் சத்தமின்றி முடிந்தது ('+took+'ms)'}else{ok=true;used='போன்'}}
    catch(e){err=(e&&(e.message||e.errorMessage))||String(e)}
    try{await TTS.stop()}catch(e){}
+  }else if(CAP&&mode!=='online'&&!TTS)err='TextToSpeech plugin இல்லை';
+  if(!ok&&mode!=='phone'){
+   try{await onlineSpeak(text,lang,limit);ok=true;used='இணையம்'}catch(e){err=(err?err+' | ':'')+(e&&e.message||String(e))}
   }
-  if(!ok&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
+  if(!ok&&!CAP&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
    try{speechSynthesis.cancel();
-    await Promise.race([new Promise((res,rej)=>{const u=new SpeechSynthesisUtterance(text);u.lang=loc(lang);u.onend=res;u.onerror=ev=>rej(new Error(ev.error||'web tts'));speechSynthesis.speak(u)}),sleep(limit).then(()=>{throw new Error('web tts நேரம்')})]);ok=true}
+    await Promise.race([new Promise((res,rej)=>{const u=new SpeechSynthesisUtterance(text);u.lang=loc(lang);u.onend=res;u.onerror=ev=>rej(new Error(ev.error||'web tts'));speechSynthesis.speak(u)}),sleep(limit).then(()=>{throw new Error('web tts நேரம்')})]);ok=true;used='உலாவி'}
    catch(e){err=err||e.message}
   }
  }catch(e){err=err||String(e)}
+ const d=$('dbg');if(d)d.textContent=ok?'🔈 '+used+' குரல் ('+(Date.now()-t0)+'ms)':'🔇 '+err;
  if(!ok)toast('🔇 குரல் ஒலிக்கவில்லை: '+err);
- await sleep(300);speaking=false;return ok}
+ await sleep(120);speaking=false;return ok}
 
 $('testb').onclick=async()=>{const l=$('mylang').value;const t={ta:'வணக்கம், குரல் சோதனை',hi:'नमस्ते, आवाज़ की जाँच',en:'Hello, voice test'}[l]||'Hello, voice test';
- toast('🔊 சோதிக்கிறது...');if(await speak(t,l))toast('✅ குரல் வேலை செய்கிறது')};
+ toast('🔊 சோதிக்கிறது...');const ok=await speak(t,l);if(ok)toast('✅ குரல் வேலை செய்கிறது')};
 
 function beep(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();setTimeout(()=>o.stop(),350)}catch(e){}}
 function ring(){stopRing();const f=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}beep()};f();ringT=setInterval(f,2000)}
@@ -245,7 +258,7 @@ function stopRing(){clearInterval(ringT)}
 const PN=CAP?Capacitor.Plugins.PushNotifications:null;let fcm=ls('fcm');
 async function initPush(){if(!PN)return;
  try{const p=await PN.requestPermissions();if(p.receive!=='granted')return toast('அறிவிப்பு அனுமதி தேவை (அழைப்பு வர)');
-  try{await PN.createChannel({id:'calls',name:'Incoming calls',description:'அழைப்பு அறிவிப்பு',importance:5,vibration:true,visibility:1})}catch(e){}
+  try{await PN.createChannel({id:'calls',name:'Incoming calls',description:'அழைப்பு அறிவிப்பு',importance:5,vibration:true,visibility:1,sound:'ringtone.wav'})}catch(e){}
   PN.addListener('registration',t=>{fcm=t.value;ls('fcm',fcm);if(me&&ls('auth'))send({t:'reg',auth:ls('auth'),lang:myLang,token:fcm})});
   PN.addListener('registrationError',e=>toast('Push பிழை: '+(e&&e.error||'')));
   PN.addListener('pushNotificationActionPerformed',()=>{if(!ws||ws.readyState!==1)connect()});
