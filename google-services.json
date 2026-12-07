@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "455983639211",
+    "project_id": "voice-translator-1f261",
+    "storage_bucket": "voice-translator-1f261.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:455983639211:android:b0683b8a3b12b9967b65ee",
+        "android_client_info": {
+          "package_name": "com.fxeahubs.voicetranslator"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGs53f5yxnOb2OmlJhcOfn0uIMzQlV-Sw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
