@@ -16,9 +16,11 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: npm install --legacy-peer-deps
       - run: npx cap add android
-      - name: Add mic permission and speech service query
+      - name: Permissions + speech/TTS service queries
         run: |
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /><queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries></manifest>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /><uses-permission android:name="android.permission.POST_NOTIFICATIONS" /><uses-permission android:name="android.permission.VIBRATE" /><queries><intent><action android:name="android.speech.RecognitionService" /></intent><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries></manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Firebase config (only if app/google-services.json exists)
+        run: if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; echo "firebase config copied"; fi
       - run: npx cap sync android
       - run: chmod +x gradlew && ./gradlew assembleDebug
         working-directory: app/android
