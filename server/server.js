@@ -37,6 +37,41 @@ async function pushCall(id, from) {
     return true;
   } catch (e) { console.log('push failed:', e.message); if (/registration-token|not-registered/i.test(e.message)) { tokens.delete(id); if (fb) fb.firestore().collection('vt_tokens').doc(id).delete().catch(() => {}); } return false; }
 }
+// ---------- கணக்கு / உள்நுழைவு (மெயில் + password + தனித்துவமான பயனர் பெயர்) ----------
+const crypto = require('crypto');
+const NAME_RE = /^[a-z0-9_]{3,20}$/;
+const SECRET = process.env.AUTH_SECRET || (process.env.FIREBASE_KEY ? crypto.createHash('sha256').update(process.env.FIREBASE_KEY).digest('hex') : crypto.randomBytes(32).toString('hex'));
+const memAcc = new Map(), memMail = new Map(); // Firebase இல்லாதபோது மட்டும் (restart ஆனால் அழியும்)
+const sha = x => crypto.createHash('sha256').update(String(x)).digest('hex');
+const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 32, (e, k) => e ? rej(e) : res(k.toString('hex'))));
+const makeToken = name => { const p = Buffer.from(name + '|' + (Date.now() + 90 * 864e5)).toString('base64url'); return p + '.' + crypto.createHmac('sha256', SECRET).update(p).digest('base64url'); };
+function verifyToken(t) {
+  try {
+    const [p, sg] = String(t || '').split('.'); if (!p || !sg) return null;
+    const good = crypto.createHmac('sha256', SECRET).update(p).digest('base64url');
+    if (sg.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sg), Buffer.from(good))) return null;
+    const [name, exp] = Buffer.from(p, 'base64url').toString().split('|');
+    return Date.now() < +exp && NAME_RE.test(name) ? name : null;
+  } catch { return null; }
+}
+async function getAcc(name) { if (fb) { const d = await fb.firestore().collection('vt_accounts').doc(name).get(); return d.exists ? d.data() : null; } return memAcc.get(name) || null; }
+async function nameByMail(mail) { const h = sha(mail); if (fb) { const d = await fb.firestore().collection('vt_emails').doc(h).get(); return d.exists ? d.data().name : null; } return memMail.get(h) || null; }
+async function createAcc(name, email, pw) {
+  const salt = crypto.randomBytes(16).toString('hex'), hash = await scrypt(pw, salt), eh = sha(email), rec = { email, salt, hash, at: Date.now() };
+  if (fb) {
+    const db = fb.firestore();
+    await db.runTransaction(async tx => {
+      const u = db.collection('vt_accounts').doc(name), e = db.collection('vt_emails').doc(eh);
+      const [us, es] = await Promise.all([tx.get(u), tx.get(e)]);
+      if (us.exists) throw new Error('NAME'); if (es.exists) throw new Error('MAIL');
+      tx.set(u, rec); tx.set(e, { name });
+    });
+  } else {
+    if (memAcc.has(name)) throw new Error('NAME'); if (memMail.has(eh)) throw new Error('MAIL');
+    memAcc.set(name, rec); memMail.set(eh, name);
+  }
+}
+const aerr = e => e.message === 'NAME' ? '❌ இந்த பெயர் ஏற்கனவே எடுக்கப்பட்டது - வேறு பெயர் முயலுங்கள்' : e.message === 'MAIL' ? 'இந்த மெயில் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது - உள்நுழையுங்கள்' : (console.log('auth error:', e.message), 'சர்வர் பிழை - சிறிது நேரம் கழித்து முயலுங்கள்');
 function clearPending(id) { const p = pending.get(id); if (p) { clearTimeout(p.t); pending.delete(id); } }
 
 // ---------- மொழிபெயர்ப்பு ----------
@@ -106,13 +141,42 @@ wss.on('connection', ws => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     switch (m.t) {
       case 'reg': {
-        const id = String(m.id || '').trim().toLowerCase().slice(0, 30);
-        if (!id) return;
+        const id = verifyToken(m.auth);
+        if (!id) return send(ws, { t: 'authfail' });
         const old = users.get(id); if (old && old !== ws) { try { old.close(); } catch {} }
-        ws.id = id; ws.lang = m.lang || 'en'; users.set(id, ws); send(ws, { t: 'ok' });
+        ws.id = id; ws.lang = m.lang || 'en'; users.set(id, ws); send(ws, { t: 'ok', name: id });
         if (m.token) saveToken(id, String(m.token));
         // ஆப் மூடியிருந்தபோது வந்த அழைப்பு காத்திருந்தால் இப்போது ரிங் காட்டும்
         { const p = pending.get(id); if (p && p.caller.calling === id && p.caller.readyState === 1) { clearPending(id); send(ws, { t: 'incoming', from: p.caller.id, lang: p.caller.lang }); } }
+        break;
+      }
+      case 'check': {
+        const n = String(m.name || '').trim().toLowerCase();
+        if (!NAME_RE.test(n)) return send(ws, { t: 'avail', name: n, ok: false, reason: '3-20 எழுத்து / எண் / _ மட்டும்' });
+        getAcc(n).then(a => send(ws, { t: 'avail', name: n, ok: !a })).catch(e => send(ws, { t: 'avail', name: n, ok: false, reason: aerr(e) }));
+        break;
+      }
+      case 'register': {
+        if ((ws.tries = (ws.tries || 0) + 1) > 20) return ws.close();
+        const n = String(m.name || '').trim().toLowerCase(), email = String(m.email || '').trim().toLowerCase(), pw = String(m.password || '');
+        if (!NAME_RE.test(n)) return send(ws, { t: 'autherr', msg: 'பயனர் பெயர்: 3-20 எழுத்து / எண் / _ மட்டும்' });
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(ws, { t: 'autherr', msg: 'சரியான மெயில் ஐடி தேவை' });
+        if (pw.length < 6) return send(ws, { t: 'autherr', msg: 'Password குறைந்தது 6 எழுத்து' });
+        createAcc(n, email, pw).then(() => send(ws, { t: 'authok', auth: makeToken(n), name: n })).catch(e => send(ws, { t: 'autherr', msg: aerr(e) }));
+        break;
+      }
+      case 'login': {
+        if ((ws.tries = (ws.tries || 0) + 1) > 20) return ws.close();
+        const idf = String(m.email || '').trim().toLowerCase(), pw = String(m.password || '');
+        (async () => {
+          const name = idf.includes('@') ? await nameByMail(idf) : idf;
+          const a = name && NAME_RE.test(name) ? await getAcc(name) : null;
+          const bad = () => send(ws, { t: 'autherr', msg: 'மெயில் / பயனர் பெயர் அல்லது password தவறு' });
+          if (!a) return bad();
+          const h = await scrypt(pw, a.salt);
+          if (!crypto.timingSafeEqual(Buffer.from(h), Buffer.from(a.hash))) return bad();
+          send(ws, { t: 'authok', auth: makeToken(name), name });
+        })().catch(e => send(ws, { t: 'autherr', msg: aerr(e) }));
         break;
       }
       case 'lang': ws.lang = m.lang || ws.lang; break;
